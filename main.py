@@ -81,11 +81,14 @@ If no entries are found for that week, say so plainly instead of inventing data.
 # path="/" here, NOT "/mcp" -- app.mount() below adds that prefix.
 # Setting both would double up into /mcp/mcp -- a real, easy-to-miss bug,
 # verified against FastMCP's own documentation.
-mcp_app = mcp.http_app(path="/")
+# mcp_app = mcp.http_app(path="/")
+mcp_app = mcp.http_app(path="/", stateless_http=True)  # stateless_http=True is important for uvicorn, which doesn't support streaming HTTP
 
 
-# ---------- Step 2: build the FastAPI app, lifespan wired in AT CONSTRUCTION ----------
-app = FastAPI(title="TimeTrack", lifespan=mcp_app.lifespan)
+# ---------- Step 2: build the FastAPI app ----------
+# Its routes get merged into the outer `app` below, so it needs no lifespan
+# of its own -- the outer app carries mcp_app.lifespan for both front doors.
+web_app = FastAPI(title="TimeTrack")
 
 
 class NewEntry(BaseModel):
@@ -96,35 +99,48 @@ class NewEntry(BaseModel):
     description: str = ""
 
 
-@app.get("/api/entries")
+@web_app.get("/api/entries")
 def api_list_entries():
     return db.list_all_entries()
 
 
-@app.post("/api/entries")
+@web_app.post("/api/entries")
 def api_log_entry(entry: NewEntry):
     return db.log_time(entry.employee_name, entry.project, entry.entry_date, entry.hours, entry.description)
 
 
-@app.get("/api/projects")
+@web_app.get("/api/projects")
 def api_list_projects():
     return db.list_projects()
 
 
-@app.get("/api/projects/{project}/summary")
+@web_app.get("/api/projects/{project}/summary")
 def api_project_summary(project: str):
     return db.get_project_summary(project)
 
 
-@app.get("/api/timesheet/{employee_name}")
+@web_app.get("/api/timesheet/{employee_name}")
 def api_get_timesheet(employee_name: str, start_date: str = None, end_date: str = None):
     return db.get_timesheet(employee_name, start_date, end_date)
 
 
-@app.get("/")
+@web_app.get("/")
 def serve_index():
     return FileResponse("static/index.html")
 
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+web_app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# ---------- Step 3: combine the two front doors ----------
+# Routes are flattened from web_app onto `app` (website + REST API live at `/`),
+# but the MCP server must be MOUNTED, not flattened: mounting preserves the
+# MCP app's middleware and session wiring, and puts it at /mcp.
+app = FastAPI(title="TimeTrack", lifespan=mcp_app.lifespan)
+app.routes.extend(web_app.routes)
 app.mount("/mcp", mcp_app)
+
+if __name__ == "__main__":
+    import os
+    import uvicorn
+    port = int(os.environ.get("DATABRICKS_APP_PORT", os.environ.get("PORT", 8000)))
+    uvicorn.run(app, host="0.0.0.0", port=port)
