@@ -1,5 +1,5 @@
 .venv
-*.txt
+!command.txt
 !requirements.txt
 __pycache__
 *.db

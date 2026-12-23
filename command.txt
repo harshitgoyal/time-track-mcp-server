@@ -1,0 +1,11 @@
+
+databricks auth token --host https://dbc-6879cb9c-e32d.cloud.databricks.com/
+
+export token=<>
+
+curl -s -X POST "https://mcp-timetrack-server-3559445142549894.aws.databricksapps.com/mcp/"      -H "Authorization: Bearer $token"      -H "Content-Type: application/json"      -H "Accept: application/json, text/event-stream"      -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
+
+
+curl -s -X POST "https://mcp-timetrack-server-3559445142549894.aws.databricksapps.com/mcp/"      -H "Authorization: Bearer $token"      -H "Content-Type: application/json"      -H "Accept: application/json, text/event-stream"      -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
+event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{"logging":{},"prompts":{"listChanged":true},"resources":{"subscribe":false,"listChanged":true},"tools":{"listChanged":true}},"serverInfo":{"name":"TimeTrack","version":"4.0.3"}}}
