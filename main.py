@@ -18,6 +18,7 @@ and http://127.0.0.1:8000/mcp is the MCP endpoint (Streamable HTTP).
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from fastmcp import FastMCP
 
@@ -122,6 +123,17 @@ def api_project_summary(project: str):
 @web_app.get("/api/timesheet/{employee_name}")
 def api_get_timesheet(employee_name: str, start_date: str = None, end_date: str = None):
     return db.get_timesheet(employee_name, start_date, end_date)
+
+
+@web_app.api_route("/mcp", methods=["GET", "POST", "DELETE"], include_in_schema=False)
+def mcp_slash_redirect():
+    # Registered before app.mount("/mcp", ...) so it wins over Starlette's
+    # automatic slash-redirect. That auto-redirect builds an ABSOLUTE Location
+    # from the Host header -- which the Databricks Apps reverse proxy leaves as
+    # the internal localhost:8000 -- so following it took clients to
+    # https://localhost:8000/mcp/. A RELATIVE Location is resolved by the
+    # client against the real public URL, so it works behind any proxy.
+    return RedirectResponse("/mcp/", status_code=307)
 
 
 @web_app.get("/")
